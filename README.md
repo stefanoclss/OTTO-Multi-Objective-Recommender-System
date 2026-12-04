@@ -2,8 +2,9 @@
 
 [![Autonomous Synthesis](https://img.shields.io/badge/Synthesized%20By-sovLoop%20(Stealth)-0A66C2?style=for-the-badge)](#how-this-pipeline-was-built)
 [![Foundation LLM](https://img.shields.io/badge/Model-qwen3.5%3A9b-111827?style=for-the-badge)](#how-this-pipeline-was-built)
-[![Validation](https://img.shields.io/badge/5--Fold%20OOF-RECALL_AT_K%200.94496-059669?style=for-the-badge)](#verified-validation-benchmark)
+[![Validation](https://img.shields.io/badge/5--Fold%20OOF-RECALL_AT_K%200.94842-059669?style=for-the-badge)](#verified-validation-benchmark)
 [![Security](https://img.shields.io/badge/Zero--Pickle-CWE--502%20Compliant-374151?style=for-the-badge)](#governance--production-guarantees)
+[![Kaggle Challenge](https://img.shields.io/badge/Challenge-Benchmark-0284C7?style=for-the-badge)](https://www.kaggle.com/competitions/otto-recommender-system)
 
 > **Autonomous End-to-End Machine Learning Engineering by sovLoop**
 > From raw tabular schema forensics to interpretable `preprocessing(df)` & `feature_engineering(df)` pipelines, Optuna-tuned multi-family GBDT ensembles, and zero-pickle production packaging—evolved step-by-step using **`qwen3.5:9b`**.
@@ -34,9 +35,9 @@ Production data science teams need pipelines that are not only accurate, but **r
 | **Challenge / Dataset** | **OTTO Multi Objective Recommender System** (`otto-recommender-system`) |
 | **Target Variable (`y`)** | `is_target_aid` (`binary_classification`) |
 | **Evaluation KPI** | `RECALL_AT_K` (Higher is better) |
-| **Baseline 5-Fold OOF Score** | `0.89850` |
-| **Champion 5-Fold OOF Score** | **`0.94496`** (`+0.04646` verified lift vs. baseline) |
-| **Cross-Fold Stability (Std. Dev.)** | `±0.00726` across `5` strict folds |
+| **Baseline 5-Fold OOF Score** | `0.90401` |
+| **Champion 5-Fold OOF Score** | **`0.94842`** (`+0.04441` verified lift vs. baseline) |
+| **Cross-Fold Stability (Std. Dev.)** | `±0.00684` across `5` strict folds |
 | **Synthesis LLM** | `qwen3.5:9b` (via **sovLoop**) |
 
 ---
@@ -47,9 +48,9 @@ Every individual model inside the unrestricted ensemble is benchmarked independe
 
 | Model Family (`key`) | Standalone Val Score | Mean Fold Fit | Mean Fold Inference | Ensemble Weight | Deployment Role |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Optuna XGBoost** (`xgb`) | `0.94343 ± 0.00766` | `1053.0 ms` | `29.40 ms` | `2.4%` | `Best Solo + Fastest SLA` |
-| **Optuna LightGBM** (`lgbm`) | `0.94146 ± 0.00405` | `1482.8 ms` | `50.42 ms` | `67.2%` | `Active Ensemble Member` |
-| **CatBoost Symmetric** (`catboost`) | `0.93537 ± 0.00835` | `15541.5 ms` | `152.22 ms` | `30.3%` | `Active Ensemble Member` |
+| **Optuna LightGBM** (`lgbm`) | `0.94736 ± 0.00605` | `1899.5 ms` | `43.03 ms` | `80.8%` | `Best Solo Accuracy` |
+| **CatBoost Symmetric** (`catboost`) | `0.94608 ± 0.00585` | `17823.7 ms` | `158.97 ms` | `15.0%` | `Active Ensemble Member` |
+| **Optuna XGBoost** (`xgb`) | `0.94515 ± 0.00898` | `1839.4 ms` | `39.33 ms` | `4.2%` | `Fastest Low-Latency` |
 
 ---
 
@@ -59,9 +60,9 @@ Every row below corresponds to a verified out-of-fold promotion recorded as an *
 
 | Iteration | Module Evolved | Active Synthesis Operations | 5-Fold OOF `RECALL_AT_K` | Lift | Engineering Rationale |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Gen 0** | `scaffold` | Baseline initialization | `0.89850` | `baseline` | Deterministic 5-fold leak-free baseline anchor |
-| **Gen 1** | `pipeline/models.py` | `lgbm_optuna_tuned`, `catboost_tuned`, `xgb_optuna_tuned` | `0.94353` | `+0.04503` | [Reference Blueprint `otto_recsys_covisit_gold`] OTTO Multi-Objective Recommender System — 216.7M-Event 24h Directed Click/Cart-Order Co-Visitation +... |
-| **Gen 2** | `pipeline/preprocess.py` | `median_impute`, `robust_zscore` | `0.94496` | `+0.00143` | [Improve Reference `otto_recsys_covisit_gold`] Stabilize feature scaling across skewed co-visitation and item popularity log-counts. |
+| **Gen 0** | `scaffold` | Baseline initialization | `0.90401` | `baseline` | Deterministic 5-fold leak-free baseline anchor |
+| **Gen 1** | `pipeline/models.py` | `lgbm_optuna_tuned`, `catboost_tuned`, `xgb_optuna_tuned` | `0.94699` | `+0.04298` | [Reference Blueprint `otto_recsys_covisit_gold`] OTTO Multi-Objective Recommender System — 216.7M-Event 24h Directed Click/Cart-Order Co-Visitation +... |
+| **Gen 2** | `pipeline/preprocess.py` | `median_impute`, `robust_zscore`, `oof_target_encoding` | `0.94842` | `+0.00143` | Applying fold-safe target encoding to session_type will capture its 1.77x recall lift without leaking test stats. [trace:ADAPT] |
 
 ---
 
@@ -70,12 +71,12 @@ Every row below corresponds to a verified out-of-fold promotion recorded as an *
 ```mermaid
 flowchart LR
     DATA["Raw Data (49 predictors)"] --> SPLIT["5-Fold CV Split"]
-    SPLIT --> PRE["1. Preprocessing: median_impute, robust_zscore"]
+    SPLIT --> PRE["1. Preprocessing: median_impute, robust_zscore, oof_target_encoding"]
     PRE --> FEAT["2. Features: row_summary_stats"]
     FEAT --> OBJ["3. Objective: standard_task_loss"]
-    OBJ --> M0["4. Ensemble: Optuna XGBoost (2%) + Optuna LightGBM (67%) + CatBoost Symmetric (30%)"]
+    OBJ --> M0["4. Ensemble: Optuna LightGBM (81%) + CatBoost Symmetric (15%) + Optuna XGBoost (4%)"]
     M0 --> POST["5. Post-Processing: clip_training_bounds"]
-    POST --> OUT["5-Fold OOF & Holdout (RECALL_AT_K = 0.94496)"]
+    POST --> OUT["5-Fold OOF & Holdout (RECALL_AT_K = 0.94842)"]
 ```
 
 | Deliverable | Role in Production Workflow |
